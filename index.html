@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price Calculator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="claude:search" content="A phone calculator that turns a purchase amount into retail and wholesale prices. A settings screen changes the percentages, discount and rounding used. Clean card layout with a bottom tab bar.">
+<style>
+:root{--bg:#f1f3f8;--card:#fff;--ink:#141a26;--mute:#5b6578;--line:#d8deea;--brand:#1d4ed8;--on:#fff;--soft:#e4ecfd}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181d27;--ink:#eaeef7;--mute:#93a0b8;--line:#2b3345;--brand:#6ea0ff;--on:#06142e;--soft:#17264a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:460px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:20px;margin:4px 0 16px}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0 14px}
+.primary{background:var(--brand);color:var(--on);border-color:var(--brand);font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;border:0}nav button[aria-current=page]{background:var(--soft);color:var(--brand);font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+<style>
+#amt{font-size:32px;font-weight:700;min-height:64px}
+.res{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.res b{font-size:36px}.res span{color:var(--mute)}
+.res.retail{background:var(--brand);color:var(--on);border-color:var(--brand)}.res.retail span{color:var(--on)}
+.row2{display:flex;gap:8px}.row2 button{flex:1}
+#steps{font-size:13px;color:var(--mute);margin:0;white-space:pre-line}
+</style>
+<h1>Price Calculator</h1>
+<div class="card"><label for="amt">Purchase amount (₹)</label><input id="amt" type="number" inputmode="decimal" min="0" placeholder="0"><label for="item" style="margin-top:12px">Item name or code (optional)</label><input id="item" autocomplete="off"></div>
+<div class="card res retail" aria-live="polite"><span>Retail<br>(Net Sale)</span><b id="retail">—</b></div>
+<div class="card res" aria-live="polite"><span>Wholesale</span><b id="whole">—</b></div>
+<div class="card"><h2>How it is counted</h2><p id="steps">Enter an amount to see the steps.</p></div>
+<button id="keep" class="primary" style="width:100%;margin-bottom:8px">Save to history</button>
+<div class="row2"><button id="clear">Clear</button><button id="copy">Copy prices</button></div>
+</section>
+
+<section id="history" hidden>
+<style>
+#days h2{margin:18px 0 8px}
+.entry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px}
+.entry div{min-width:0;overflow-wrap:anywhere}.entry small{display:block;color:var(--mute)}
+.entry button{flex:none;width:46px;padding:0}
+</style>
+<h1>History</h1>
+<label for="day">Show date</label><input id="day" type="date">
+<button id="all" style="width:100%;margin-top:8px">Show all dates</button>
+<div id="days"></div>
+</section>
+
+<section id="settings" hidden>
+<style>
+.pct{display:grid;grid-template-columns:1fr 90px 46px;gap:8px;margin-bottom:8px}
+.pct button{padding:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.full{width:100%}
+#msg{text-align:center;color:var(--brand);min-height:22px;margin:8px 0}
+</style>
+<h1>Formula Settings</h1>
+<div class="card"><h2>Retail: add percentages, in order</h2><div id="list"></div><button id="add" class="full">+ Add percentage</button></div>
+<div class="card"><h2>Retail: subtract and round</h2>
+<div class="two"><div><label for="minus">Subtract (₹)</label><input id="minus" type="number" inputmode="decimal"></div>
+<div><label for="rstep">Round to nearest ₹</label><input id="rstep" type="number" inputmode="decimal"></div></div>
+<label for="rmode">Rounding direction</label><select id="rmode"><option value="up">Always up</option><option value="near">Nearest</option><option value="down">Always down</option></select></div>
+<div class="card"><h2>Wholesale: discount from retail</h2>
+<div class="two"><div><label for="disc">Discount %</label><input id="disc" type="number" inputmode="decimal"></div>
+<div><label for="wstep">Round to ₹</label><input id="wstep" type="number" inputmode="decimal"></div></div>
+<label for="wmode">Rounding direction</label><select id="wmode"><option value="up">Always up</option><option value="near">Nearest</option><option value="down">Always down</option></select></div>
+<button id="save" class="primary full">Save settings</button>
+<p id="msg" role="status"></p>
+<button id="reset" class="full">Restore my Excel formula</button>
+</section>
+</main>
+<nav><button id="tHome" aria-current="page">Calculator</button><button id="tHist">History</button><button id="tSet">Settings</button></nav>
+<script>
+const $=id=>document.getElementById(id);
+const DEF={pcts:[["Step 1",5],["Step 2",6],["Margin",20]],minus:10,rstep:50,rmode:"up",disc:16.67,wstep:5,wmode:"near"};
+const copyOf=o=>JSON.parse(JSON.stringify(o));
+let cfg=copyOf(DEF);
+try{const s=JSON.parse(localStorage.getItem("priceCfg"));if(s&&Array.isArray(s.pcts))cfg={...cfg,...s}}catch(e){}
+let draft=copyOf(cfg);
+
+function round(v,step,mode){
+  if(!(step>0))return Math.round(v*100)/100;
+  const q=v/step;
+  const n=mode==="up"?Math.ceil(q-1e-9):mode==="down"?Math.floor(q+1e-9):Math.floor(q+0.5+1e-9);
+  return Math.round(n*step*100)/100;
+}
+const money=v=>"₹"+v.toLocaleString("en-IN",{maximumFractionDigits:2});
+let result=null;
+function calc(){
+  const a=parseFloat($("amt").value);
+  if(!(a>=0)){result=null;$("retail").textContent=$("whole").textContent="—";$("steps").textContent="Enter an amount to see the steps.";return}
+  let v=a;const lines=["Amount: "+money(a)];
+  for(const[name,p]of cfg.pcts){v*=1+p/100;lines.push(name+" +"+p+"%: "+money(Math.round(v*100)/100))}
+  v=Math.max(0,v-cfg.minus);lines.push("Less "+money(cfg.minus)+": "+money(Math.round(v*100)/100));
+  const r=round(v,cfg.rstep,cfg.rmode);
+  const raw=r*(1-cfg.disc/100);
+  const w=Math.max(0,round(raw,cfg.wstep,cfg.wmode));
+  lines.push("Retail after rounding: "+money(r),"Retail less "+cfg.disc+"%: "+money(Math.round(raw*100)/100),"Wholesale after rounding: "+money(w));
+  result={r,w};$("retail").textContent=money(r);$("whole").textContent=money(w);$("steps").textContent=lines.join("\n");
+}
+
+let hist=[];
+try{const s=JSON.parse(localStorage.getItem("priceHist"));if(Array.isArray(s))hist=s}catch(e){}
+const pad=n=>String(n).padStart(2,"0");
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+function keepHist(){try{localStorage.setItem("priceHist",JSON.stringify(hist));return true}catch(e){return false}}
+function drawHist(){
+  const box=$("days"),pick=$("day").value;box.textContent="";
+  let last="";
+  const add=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
+  hist.filter(x=>!pick||dayKey(x.t)===pick).sort((a,b)=>b.t-a.t).forEach(x=>{
+    const k=dayKey(x.t);
+    if(k!==last){last=k;add("h2",k.split("-").reverse().join("-"),box)}
+    const card=add("div","",box,"card entry"),info=add("div","",card);
+    add("b",x.item||"Item",info);
+    add("small",new Date(x.t).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" · Purchase "+money(x.a),info);
+    add("span","Retail "+money(x.r)+" · Wholesale "+money(x.w),info);
+    const del=add("button","✕",card);del.setAttribute("aria-label","Delete entry");
+    del.onclick=()=>{
+      if(del.textContent==="✕"){del.textContent="OK?";setTimeout(()=>del.textContent="✕",3000);return}
+      hist=hist.filter(y=>y!==x);keepHist();drawHist();
+    };
+  });
+  if(!last)add("p",pick?"Nothing saved on this date.":"No saved prices yet.",box);
+}
+$("day").oninput=drawHist;
+$("all").onclick=()=>{$("day").value="";drawHist()};
+$("keep").onclick=()=>{
+  if(!result)return;
+  hist.push({t:Date.now(),item:$("item").value.trim(),a:parseFloat($("amt").value),r:result.r,w:result.w});
+  $("keep").textContent=keepHist()?"Saved ✓":"Could not save on this phone";
+  setTimeout(()=>$("keep").textContent="Save to history",1500);
+};
+
+function drawList(){
+  const list=$("list");list.textContent="";
+  draft.pcts.forEach((row,i)=>{
+    const d=document.createElement("div");d.className="pct";
+    const n=document.createElement("input");n.value=row[0];n.setAttribute("aria-label","Name");n.oninput=()=>row[0]=n.value;
+    const p=document.createElement("input");p.type="number";p.inputMode="decimal";p.value=row[1];p.setAttribute("aria-label","Percent");p.oninput=()=>row[1]=p.value;
+    const x=document.createElement("button");x.textContent="✕";x.setAttribute("aria-label","Remove");x.onclick=()=>{draft.pcts.splice(i,1);drawList()};
+    d.append(n,p,x);list.append(d);
+  });
+}
+const FIELDS=["minus","rstep","rmode","disc","wstep","wmode"];
+function fill(){FIELDS.forEach(k=>$(k).value=draft[k]);drawList()}
+FIELDS.forEach(k=>$(k).oninput=()=>draft[k]=$(k).value);
+
+function store(text){
+  try{localStorage.setItem("priceCfg",JSON.stringify(cfg));$("msg").textContent=text}
+  catch(e){$("msg").textContent="Applied, but this browser cannot keep it after closing."}
+  calc();
+}
+$("add").onclick=()=>{draft.pcts.push(["Extra",0]);drawList()};
+$("save").onclick=()=>{
+  const num=v=>parseFloat(v)||0;
+  cfg=copyOf(draft);
+  cfg.pcts=cfg.pcts.map(([n,p])=>[n||"Extra",num(p)]);
+  ["minus","rstep","disc","wstep"].forEach(k=>cfg[k]=num(cfg[k]));
+  draft=copyOf(cfg);fill();store("Settings saved ✓");
+};
+$("reset").onclick=()=>{cfg=copyOf(DEF);draft=copyOf(DEF);fill();store("Excel formula restored ✓")};
+
+function show(page){
+  for(const[id,tab]of[["home","tHome"],["history","tHist"],["settings","tSet"]]){
+    $(id).hidden=id!==page;
+    if(id===page)$(tab).setAttribute("aria-current","page");else $(tab).removeAttribute("aria-current");
+  }
+  if(page==="history")drawHist();
+  $("msg").textContent="";scrollTo(0,0);
+}
+$("tHome").onclick=()=>show("home");$("tHist").onclick=()=>show("history");$("tSet").onclick=()=>show("settings");
+$("amt").oninput=calc;
+$("clear").onclick=()=>{$("amt").value=$("item").value="";calc();$("amt").focus()};
+$("copy").onclick=async()=>{
+  if(!result)return;
+  try{await navigator.clipboard.writeText("Retail: "+money(result.r)+"\nWholesale: "+money(result.w));$("copy").textContent="Copied ✓"}
+  catch(e){$("copy").textContent="Copy not allowed"}
+  setTimeout(()=>$("copy").textContent="Copy prices",1500);
+};
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({amt:$("amt").value,item:$("item").value,draft}));
+function start(d){if(d?.draft)draft=d.draft;if(d?.amt)$("amt").value=d.amt;if(d?.item)$("item").value=d.item;fill();calc()}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
